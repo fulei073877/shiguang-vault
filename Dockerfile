@@ -179,6 +179,11 @@ COPY docker/healthcheck.sh docker/start.sh /
 COPY web ./web-vault
 COPY --from=build /app/target/final/shiguang-vault .
 
+# COPY 会沿用源文件的权限位。在 Windows 上检出仓库时 git 无法记录执行位，
+# 提交后 start.sh 会变成 644，容器启动直接报 exec: "/start.sh": permission denied。
+# 这里显式修正，不再依赖仓库里的 mode。
+RUN chmod +x /start.sh /healthcheck.sh /shiguang-vault
+
 HEALTHCHECK --interval=60s --timeout=10s CMD ["/healthcheck.sh"]
 
 CMD ["/start.sh"]
