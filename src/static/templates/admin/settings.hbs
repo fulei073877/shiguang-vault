@@ -1,0 +1,162 @@
+<main class="container-xxl">
+    <div id="admin_token_warning" class="alert alert-warning alert-dismissible fade show d-none">
+        <button type="button" class="btn-close" data-bs-target="admin_token_warning" data-bs-dismiss="alert" aria-label="关闭"></button>
+        当前 `ADMIN_TOKEN` 为明文，存在安全风险。<br>
+        建议用 `shiguang-vault hash` 或 `argon2` 生成 Argon2 PHC 字符串后替换。<br>
+        
+    </div>
+    <div id="config-block" class="sg-card align-items-center p-4 mb-3">
+        <div>
+            <h5 class="mb-3" style="font-size:17px;font-weight:600">服务配置</h5>
+            <div class="small mb-3" style="color:#6b7280">
+                <span class="font-weight-bolder">说明：</span>此处保存的设置会覆盖环境变量，保存后建议不再在环境变量里重复设置，以免混淆。<br>
+                只读区域不受此影响，只能通过环境变量修改。<br>
+                已被覆盖的项会用<span class="is-overridden-true alert-row px-1">黄色背景</span>标出。
+            </div>
+
+            <form class="form needs-validation" id="config-form" novalidate>
+                {{#each page_data.config}}
+                {{#if groupdoc}}
+                <div class="card mb-3">
+                    <button id="b_{{group}}" type="button" class="card-header text-start btn btn-link text-decoration-none" aria-expanded="false" aria-controls="g_{{group}}" data-bs-toggle="collapse" data-bs-target="#g_{{group}}">{{groupdoc}}</button>
+                    <div id="g_{{group}}" class="card-body collapse">
+                        {{#each elements}}
+                        {{#if editable}}
+                        <div class="row my-2 align-items-center is-overridden-{{overridden}} alert-row" title="[{{name}}] {{doc.description}}">
+                            {{#case type "text" "number" "password"}}
+                            <label for="input_{{name}}" class="col-sm-3 col-form-label">{{doc.name}}</label>
+                            <div class="col-sm-8">
+                                <div class="input-group">
+                                <input class="form-control conf-{{type}}" id="input_{{name}}" type="{{type}}"
+                                    name="{{name}}" value="{{value}}" {{#if default}} placeholder="默认值：{{default}}"{{/if}}>
+                                {{#case type "password"}}
+                                    <button class="btn btn-outline-secondary input-group-text" type="button" data-vw-pw-toggle="input_{{name}}">显示/隐藏</button>
+                                {{/case}}
+                                </div>
+                            </div>
+                            {{/case}}
+                            {{#case type "checkbox"}}
+                            <div class="col-sm-3 col-form-label">{{doc.name}}</div>
+                            <div class="col-sm-8">
+                                <div class="form-check">
+                                    <input class="form-check-input conf-{{type}}" type="checkbox" id="input_{{name}}"
+                                        name="{{name}}" {{#if value}} checked {{/if}}>
+
+                                    <label class="form-check-label" for="input_{{name}}"> 默认值：{{default}} </label>
+                                </div>
+                            </div>
+                            {{/case}}
+                        </div>
+                        {{/if}}
+                        {{/each}}
+                        {{#case group "smtp"}}
+                            <div class="row my-2 align-items-center pt-3 border-top">
+                                <div class="col-sm-3 col-form-label">快速配置</div>
+                                <div class="col-sm-8">
+                                    <button type="button" class="btn btn-sm btn-outline-primary me-2" data-smtp-preset="qq">QQ 邮箱</button>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-smtp-preset="163">163 邮箱</button>
+                                    <div class="form-text mt-2">
+                                        点一下自动填好服务器、端口和加密方式。密码栏要填邮箱后台生成的「授权码」，不是邮箱登录密码。
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row my-2 align-items-center pt-3 border-top" title="Send a test email to given email address">
+                                <label for="smtp-test-email" class="col-sm-3 col-form-label">Test SMTP</label>
+                                <div class="col-sm-8 input-group">
+                                    <input class="form-control" id="smtp-test-email" type="email" placeholder="输入接收测试邮件的邮箱" required spellcheck="false">
+                                    <button type="button" class="btn btn-outline-primary input-group-text" id="smtpTest">发送测试邮件</button>
+                                    <div class="invalid-tooltip">请输入有效的邮箱地址</div>
+                                </div>
+                            </div>
+                        {{/case}}
+                    </div>
+                </div>
+                {{/if}}
+                {{/each}}
+
+                <div class="card mb-3">
+                    <button id="b_readonly" type="button" class="card-header text-start btn btn-link text-decoration-none" aria-expanded="false" aria-controls="g_readonly"
+                            data-bs-toggle="collapse" data-bs-target="#g_readonly">只读配置</button>
+                    <div id="g_readonly" class="card-body collapse">
+                        <div class="small mb-3">
+                            说明：这些配置需要重启服务才能生效，因此不能在网页中修改。如需调整，请修改启动服务时的环境变量；
+                            鼠标悬停在选项上可以看到对应的环境变量名。
+                        </div>
+
+                        {{#each page_data.config}}
+                        {{#each elements}}
+                        {{#unless editable}}
+                        <div class="row my-2 align-items-center alert-row" title="[{{name}}] {{doc.description}}">
+                            {{#case type "text" "number" "password"}}
+                            <label for="input_{{name}}" class="col-sm-3 col-form-label">{{doc.name}}</label>
+                            <div class="col-sm-8">
+                                <div class="input-group">
+                                {{!--
+                                      Also set the database_url input as password here.
+                                      If we would set it to password in config.rs it will not be character masked for the support string.
+                                      And sometimes this is more useful for providing support than just 3 asterisk.
+                                --}}
+                                {{#if (eq name "database_url")}}
+                                    <input readonly class="form-control" id="input_{{name}}" type="password" value="{{value}}" {{#if default}} placeholder="默认值：{{default}}" {{/if}}>
+                                    <button class="btn btn-outline-secondary" type="button" data-vw-pw-toggle="input_{{name}}">显示/隐藏</button>
+                                {{else}}
+                                    <input readonly class="form-control" id="input_{{name}}" type="{{type}}" value="{{value}}" {{#if default}} placeholder="默认值：{{default}}" {{/if}} spellcheck="false">
+                                    {{#case type "password"}}
+                                    <button class="btn btn-outline-secondary" type="button" data-vw-pw-toggle="input_{{name}}">显示/隐藏</button>
+                                    {{/case}}
+                                {{/if}}
+                                </div>
+                            </div>
+                            {{/case}}
+                            {{#case type "checkbox"}}
+                            <div class="col-sm-3 col-form-label">{{doc.name}}</div>
+                            <div class="col-sm-8">
+                                <div class="form-check align-middle">
+                                    <input disabled class="form-check-input" type="checkbox" id="input_{{name}}"
+                                        {{#if value}} checked {{/if}}>
+
+                                    <label class="form-check-label" for="input_{{name}}"> 默认值：{{default}} </label>
+                                </div>
+                            </div>
+                            {{/case}}
+                        </div>
+                        {{/unless}}
+                        {{/each}}
+                        {{/each}}
+
+                    </div>
+                </div>
+
+                {{#if page_data.can_backup}}
+                <div class="card mb-3">
+                    <button id="b_database" type="button" class="card-header text-start btn btn-link text-decoration-none" aria-expanded="false" aria-controls="g_database"
+                            data-bs-toggle="collapse" data-bs-target="#g_database">数据库备份</button>
+                    <div id="g_database" class="card-body collapse">
+                        <div class="small mb-3">
+                            提示：点击后先在服务器生成一份 SQLite 快照，随后立即下载到本机保存（浏览器下载目录）。
+                            不包含配置与环境变量；完整备份仍建议配合仓库中的 backup.sh 脚本使用。
+                        </div>
+                        <button type="button" class="btn btn-primary" id="backupDatabase">备份并下载到本机</button>
+                    </div>
+                </div>
+                {{/if}}
+
+                <button type="submit" class="btn btn-primary">保存</button>
+                <button type="button" class="btn btn-outline-danger float-end" id="deleteConf">恢复默认</button>
+            </form>
+        </div>
+    </div>
+</main>
+<style>
+    #config-block ::placeholder {
+        /* Most modern browsers support this now. */
+        color: orangered;
+    }
+
+    .is-overridden-true {
+        --bs-alert-color: #664d03;
+        --bs-alert-bg: #fff3cd;
+        --bs-alert-border-color: #ffecb5;
+    }
+</style>
+<script src="{{urlpath}}/vw_static/admin_settings.js"></script>

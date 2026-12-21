@@ -1,0 +1,36 @@
+<main class="sg-login">
+    {{#if error}}
+    <div class="sg-alert-warn">{{error}}</div>
+    {{/if}}
+
+    <div class="sg-login-head">
+        <svg class="sg-login-icon" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="10" y="14" width="44" height="38" rx="6" stroke="#175ddc" stroke-width="3"/>
+            <circle cx="32" cy="33" r="9" stroke="#175ddc" stroke-width="3"/>
+            <circle cx="32" cy="33" r="3" fill="#175ddc"/>
+            <path d="M22 8h20" stroke="#175ddc" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        <h1 class="sg-login-title">管理员登录</h1>
+        <p class="sg-login-desc">此入口仅限站点管理员，普通用户请返回密码库用主密码登录。</p>
+    </div>
+
+    <div class="sg-login-card">
+        <form method="post" action="{{urlpath}}/admin">
+            <label class="sg-label" for="token">管理员口令</label>
+            <input id="token" type="password" autocomplete="current-password" class="form-control form-control-lg sg-input"
+                   name="token" placeholder="请输入管理员口令" autofocus="autofocus">
+            {{#if redirect}}
+            <input type="hidden" id="redirect" name="redirect" value="/{{redirect}}">
+            {{/if}}
+
+            <div class="form-check sg-check">
+                <input class="form-check-input" type="checkbox" name="remember" id="remember" value="1" checked>
+                <label class="form-check-label" for="remember">本设备 30 天内免登录</label>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg w-100 sg-submit">登录后台</button>
+        </form>
+    </div>
+
+    <div class="sg-login-foot"><a href="{{urlpath}}/">← 返回密码库</a></div>
+</main>

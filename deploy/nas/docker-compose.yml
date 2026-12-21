@@ -1,0 +1,24 @@
+# 拾光密码库 · NAS 单容器部署
+# 适用于：NAS 上已有反向代理（fnOS 自带反代 / 1Panel / 宝塔 / Nginx Proxy Manager / 自家的 CDN 或隧道），
+# TLS 证书在代理层终止，容器内部只走 HTTP。
+#
+# 这里刻意不写功能开关：访问地址、注册开关、邮箱验证、邮件、备份，
+# 全部在后台 /admin 里可视化修改，改完即时生效，不用回来改文件重启。
+
+services:
+  shiguang-vault:                            # 服务名，可自定义；容器之间用这个名字互访
+    image: ghcr.io/fulei073877/shiguang-vault:latest
+                                             # 仓库 CI 构建的镜像：latest / v* / 提交哈希
+                                             # 想固定版本就写 :v1.0.0
+    container_name: shiguang-vault           # 固定容器名，方便看日志、进容器
+    restart: unless-stopped                  # NAS 重启后自动拉起；手动 stop 除外
+    environment:
+      # 唯一必须写在这的：后台登录口令（登录凭据，不是功能配置）
+      # 生成：openssl rand -base64 24
+      ADMIN_TOKEN: "${ADMIN_TOKEN}"
+    volumes:
+      - ./data:/data                         # ./data = 宿主机目录；/data = 容器数据目录，别改
+                                             # 内含 SQLite 库与 rsa_key.pem，等于全站密码，必须备份
+    ports:
+      - "127.0.0.1:8080:80"                  # 只对本机反代开放，避免 8080 直接暴露公网
+                                             # 反代在别的机器时改为 "8080:80"，并用防火墙限制来源

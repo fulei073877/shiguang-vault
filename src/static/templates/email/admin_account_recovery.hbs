@@ -1,0 +1,12 @@
+管理员账号恢复：来自 {{org_name}}
+<!---------------->
+{{#if reset_password}}
+{{user_name}} 的主密码已被修改。
+{{/if}}
+{{#if reset_2fa}}
+你的两步验证方式已被重置。{{#if fallback_2fa_email}} 已启用邮件验证码作为备用方式。{{/if}}
+{{/if}}
+
+如果这不是你发起的操作，请立即联系管理员。
+
+{{> email/email_footer_text }}

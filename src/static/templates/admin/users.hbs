@@ -1,0 +1,136 @@
+<main class="container-xxl">
+    <div id="users-block" class="sg-card my-3 p-4">
+        <h6 class="border-bottom pb-2 mb-3">已注册用户</h6>
+        <div class="table-responsive-xl small">
+            <table id="users-table" class="table table-sm table-striped table-hover">
+                <thead>
+                    <tr>
+                        <th class="vw-account-details">用户</th>
+                        <th class="vw-created-at">创建时间</th>
+                        <th class="vw-last-active">最近活跃</th>
+                        <th class="vw-entries">条目数</th>
+                        <th class="vw-actions text-end">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#each page_data}}
+                    <tr>
+                        <td>
+                            <img width="48" height="48" class="float-start me-2 rounded sg-user-avatar"
+                                src="/vw_static/shiguang-icon.png" alt="">
+                            <div>
+                                <strong>{{name}}</strong>
+                                <span class="d-block">{{email}}</span>
+                                <span class="d-block">
+                                    {{#unless user_enabled}}
+                                        <span class="badge bg-danger me-2" title="用户已禁用">已禁用</span>
+                                    {{/unless}}
+                                    {{#if twoFactorEnabled}}
+                                        <span class="badge bg-success me-2" title="已开启两步验证">两步验证</span>
+                                    {{/if}}
+                                    {{#case _status 1}}
+                                        <span class="badge bg-warning text-dark me-2" title="用户为受邀状态">已邀请</span>
+                                    {{/case}}
+                                    {{#if emailVerified}}
+                                        <span class="badge bg-success me-2" title="邮箱已验证">已验证</span>
+                                    {{/if}}
+                                </span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="d-block" data-sort-type="date-iso">{{created_at}}</span>
+                        </td>
+                        <td>
+                            <span class="d-block" data-sort-type="date-iso">{{last_active}}</span>
+                        </td>
+                        <td>
+                            <span class="d-block">{{cipher_count}}</span>
+                        </td>
+                        <td class="text-end px-2">
+                            <span data-vw-user-uuid="{{id}}" data-vw-user-email="{{email}}">
+                                <div class="dropdown d-inline-block sg-row-actions">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle"
+                                        data-bs-toggle="dropdown" data-bs-boundary="window" aria-expanded="false">操作</button>
+                                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                        {{#if twoFactorEnabled}}
+                                        <li><button type="button" class="dropdown-item" vw-remove2fa>清除两步验证</button></li>
+                                        {{/if}}
+                                        <li><button type="button" class="dropdown-item" vw-deauth-user>注销登录会话</button></li>
+                                        <li><button type="button" class="dropdown-item" vw-delete-user>删除用户</button></li>
+                                        {{#if user_enabled}}
+                                        <li><button type="button" class="dropdown-item" vw-disable-user>禁用用户</button></li>
+                                        {{else}}
+                                        <li><button type="button" class="dropdown-item" vw-enable-user>启用用户</button></li>
+                                        {{/if}}
+                                        {{#case _status 1}}
+                                        <li><button type="button" class="dropdown-item" vw-resend-user-invite>重发邀请</button></li>
+                                        {{/case}}
+                                    </ul>
+                                </div>
+                            </span>
+                        </td>
+                    </tr>
+                    {{/each}}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="mt-3 clearfix">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="updateRevisions"
+                title="强制所有客户端在下次连接时重新拉取数据，恢复备份后清理旧数据时很有用。">
+                强制客户端重新同步
+            </button>
+
+            <button type="button" class="btn btn-sm btn-primary float-end" id="reload">刷新列表</button>
+        </div>
+    </div>
+
+    <div id="createUserFormBlock" class="sg-card p-4 mb-3">
+        <h6 class="mb-2">添加用户</h6>
+        <div class="small mb-3" style="color:#6b7280">
+            直接创建账号并设置初始密码，对方拿到邮箱和密码就能登录，不需要邮件邀请（服务器没配邮件时用这个）。
+        </div>
+
+        <form id="createUserForm">
+            <div class="row g-2">
+                <div class="col-md-4">
+                    <label class="form-label small" for="createUserEmail">邮箱</label>
+                    <input type="email" class="form-control form-control-sm" id="createUserEmail"
+                        placeholder="someone@example.com" required spellcheck="false" autocomplete="off">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small" for="createUserName">姓名（可选）</label>
+                    <input type="text" class="form-control form-control-sm" id="createUserName"
+                        placeholder="不填则用邮箱" autocomplete="off">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small" for="createUserPassword">初始密码</label>
+                    <input type="password" class="form-control form-control-sm" id="createUserPassword"
+                        placeholder="至少 8 位" minlength="8" required autocomplete="new-password">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary btn-sm w-100">创建用户</button>
+                </div>
+            </div>
+            <div class="small mt-2" style="color:#6b7280">
+                提示：这个密码就是对方的主密码，服务端不保存明文，创建后请当面或安全渠道告知，之后由对方自行修改。
+            </div>
+        </form>
+    </div>
+
+    <div id="inviteUserFormBlock" class="sg-card align-items-center p-4 mb-3">
+        <div>
+            <h6 class="mb-2">邀请用户</h6>
+            <div class="small mb-2" style="color:#6b7280">输入对方邮箱，系统会发送带邀请链接的邮件。</div>
+
+            <form class="form-inline input-group w-50" id="inviteUserForm">
+                <input type="email" class="form-control me-2" id="inviteEmail" placeholder="输入邮箱地址" required spellcheck="false">
+                <button type="submit" class="btn btn-primary">发送邀请</button>
+            </form>
+        </div>
+    </div>
+</main>
+
+<link rel="stylesheet" href="{{urlpath}}/vw_static/datatables.css" />
+<script src="{{urlpath}}/vw_static/datatables.js"></script>
+<script src="{{urlpath}}/vw_static/admin_users.js"></script>

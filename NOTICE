@@ -1,0 +1,17 @@
+拾光密码库 (shiguang-vault)
+Copyright (C) 2026 拾光密码库 contributors
+
+本项目是在 Vaultwarden (https://github.com/dani-garcia/vaultwarden) 基础上的修改版本。
+Vaultwarden 由 Daniel García 及贡献者开发，以 AGPL-3.0 许可证发布。
+
+相对于上游的主要修改：
+  - 移除组织 / 集合 / 群组 / 策略等团队共享功能
+  - 移除 Sends 临时分享、紧急访问、SSO、Duo、YubiKey、图标代理、手机推送
+  - 移除附件存储能力
+  - 替换品牌标识、后台界面、邮件模板与图标
+  - 调整默认配置以适配公开注册的独立实例
+
+依据 AGPL-3.0 第 13 条，通过网络使用本服务的用户有权获得本程序的完整对应源码。
+源码地址：https://github.com/fulei073877/shiguang-vault
+
+完整许可证见 LICENSE.txt。

@@ -1,0 +1,17 @@
+# Ignore everything
+*
+
+# Allow what is needed
+!.git
+!docker/healthcheck.sh
+!docker/start.sh
+!macros
+!migrations
+!src
+!web
+
+!build.rs
+!Cargo.lock
+!Cargo.toml
+!rustfmt.toml
+!rust-toolchain.toml

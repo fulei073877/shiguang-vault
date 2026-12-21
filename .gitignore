@@ -1,0 +1,44 @@
+# ===== 构建产物 =====
+target/
+.toolchain/
+*.exe
+*.dll
+*.so
+*.dylib
+*.pdb
+
+# ===== 日志与临时文件 =====
+*.log
+*.tmp
+probe*-out.log
+probe*-err.log
+
+# ===== 运行时数据（含 SQLite 库、rsa_key.pem、config.json，绝不入库）=====
+data/
+backups/
+.env
+
+# ===== 已弃用的上游前端产物 =====
+# 前端已改为 web/ 自有实现。2026-12-21 起 web-vault、web-patches、ui-design-runs
+# 已移至 D:\程序源码\_archive\20261221-仓库清理，下面是防止误提交的兜底规则。
+web-vault/
+web-patches/
+ui-design-runs/
+__pycache__/
+*.pyc
+
+# ===== 本地启动/自检脚本（run-local.ps1 内含 ADMIN_TOKEN 明文，不入库）=====
+run-local.ps1
+test-smtp.ps1
+
+# ===== 审查/审计留痕 =====
+.disk-manager/
+
+# ===== 编辑器与系统 =====
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 上游参考件缓存（构建时临时使用）
+.send-tmp/
