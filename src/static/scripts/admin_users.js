@@ -4,8 +4,12 @@
 function deleteUser(event) {
     event.preventDefault();
     event.stopPropagation();
-    const id = event.target.parentNode.dataset.vwUserUuid;
-    const email = event.target.parentNode.dataset.vwUserEmail;
+    // 从触发的按钮向上找承载用户信息的祖先元素。
+    // 操作按钮已改为下拉菜单，按钮的直接父节点是 <li>，不再带 data 属性，
+    // 所以不能用 parentNode，必须用 closest。
+    const row = event.target.closest("[data-vw-user-uuid]");
+    const id = row ? row.dataset.vwUserUuid : null;
+    const email = row ? row.dataset.vwUserEmail : null;
     if (!id || !email) {
         alert("缺少必要参数");
         return false;
@@ -26,8 +30,12 @@ function deleteUser(event) {
 function remove2fa(event) {
     event.preventDefault();
     event.stopPropagation();
-    const id = event.target.parentNode.dataset.vwUserUuid;
-    const email = event.target.parentNode.dataset.vwUserEmail;
+    // 从触发的按钮向上找承载用户信息的祖先元素。
+    // 操作按钮已改为下拉菜单，按钮的直接父节点是 <li>，不再带 data 属性，
+    // 所以不能用 parentNode，必须用 closest。
+    const row = event.target.closest("[data-vw-user-uuid]");
+    const id = row ? row.dataset.vwUserUuid : null;
+    const email = row ? row.dataset.vwUserEmail : null;
     if (!id || !email) {
         alert("缺少必要参数");
         return false;
@@ -44,8 +52,12 @@ function remove2fa(event) {
 function deauthUser(event) {
     event.preventDefault();
     event.stopPropagation();
-    const id = event.target.parentNode.dataset.vwUserUuid;
-    const email = event.target.parentNode.dataset.vwUserEmail;
+    // 从触发的按钮向上找承载用户信息的祖先元素。
+    // 操作按钮已改为下拉菜单，按钮的直接父节点是 <li>，不再带 data 属性，
+    // 所以不能用 parentNode，必须用 closest。
+    const row = event.target.closest("[data-vw-user-uuid]");
+    const id = row ? row.dataset.vwUserUuid : null;
+    const email = row ? row.dataset.vwUserEmail : null;
     if (!id || !email) {
         alert("缺少必要参数");
         return false;
@@ -62,8 +74,12 @@ function deauthUser(event) {
 function disableUser(event) {
     event.preventDefault();
     event.stopPropagation();
-    const id = event.target.parentNode.dataset.vwUserUuid;
-    const email = event.target.parentNode.dataset.vwUserEmail;
+    // 从触发的按钮向上找承载用户信息的祖先元素。
+    // 操作按钮已改为下拉菜单，按钮的直接父节点是 <li>，不再带 data 属性，
+    // 所以不能用 parentNode，必须用 closest。
+    const row = event.target.closest("[data-vw-user-uuid]");
+    const id = row ? row.dataset.vwUserUuid : null;
+    const email = row ? row.dataset.vwUserEmail : null;
     if (!id || !email) {
         alert("缺少必要参数");
         return false;
@@ -80,8 +96,12 @@ function disableUser(event) {
 function enableUser(event) {
     event.preventDefault();
     event.stopPropagation();
-    const id = event.target.parentNode.dataset.vwUserUuid;
-    const email = event.target.parentNode.dataset.vwUserEmail;
+    // 从触发的按钮向上找承载用户信息的祖先元素。
+    // 操作按钮已改为下拉菜单，按钮的直接父节点是 <li>，不再带 data 属性，
+    // 所以不能用 parentNode，必须用 closest。
+    const row = event.target.closest("[data-vw-user-uuid]");
+    const id = row ? row.dataset.vwUserUuid : null;
+    const email = row ? row.dataset.vwUserEmail : null;
     if (!id || !email) {
         alert("缺少必要参数");
         return false;
@@ -147,8 +167,12 @@ function createUser(event) {
 function resendUserInvite(event) {
     event.preventDefault();
     event.stopPropagation();
-    const id = event.target.parentNode.dataset.vwUserUuid;
-    const email = event.target.parentNode.dataset.vwUserEmail;
+    // 从触发的按钮向上找承载用户信息的祖先元素。
+    // 操作按钮已改为下拉菜单，按钮的直接父节点是 <li>，不再带 data 属性，
+    // 所以不能用 parentNode，必须用 closest。
+    const row = event.target.closest("[data-vw-user-uuid]");
+    const id = row ? row.dataset.vwUserUuid : null;
+    const email = row ? row.dataset.vwUserEmail : null;
     if (!id || !email) {
         alert("缺少必要参数");
         return false;

@@ -292,11 +292,31 @@ async fn invite_user(data: Json<InviteData>, _token: AdminToken, conn: DbConn) -
     }
 
     let data: InviteData = data.into_inner();
-    if User::find_by_mail(&data.email, &conn).await.is_some() {
-        err_code!("User already exists", Status::Conflict.code)
+    let email = data.email.trim().to_lowercase();
+    if !email.contains('@') || email.len() < 5 {
+        err_code!("邮箱格式不正确", Status::BadRequest.code)
+    }
+    // 已经有密码的账号没法再邀请，先把这条判掉，免得被下面的邮件配置提示盖住真实原因
+    let existing = User::find_by_mail(&email, &conn).await;
+    if existing.as_ref().is_some_and(|u| !u.password_hash.is_empty()) {
+        err_code!("该邮箱已经注册过了，无需邀请", Status::Conflict.code)
     }
 
-    let mut user = User::new(&data.email, None);
+    if !CONFIG.mail_enabled() {
+        err_code!(
+            "还没有配置邮件服务，邀请邮件发不出去。请先到「设置 → 邮件服务」填好 SMTP 再重试",
+            Status::BadRequest.code
+        )
+    }
+
+    // 邮箱已存在但还没设过密码：说明上一次邀请没走完，直接重发邀请，不要把管理员挡在门外
+    if let Some(mut user) = existing {
+        generate_invite(&user, &conn).await.map_err(|e| e.with_code(Status::InternalServerError.code))?;
+        user.save(&conn).await.map_err(|e| e.with_code(Status::InternalServerError.code))?;
+        return Ok(Json(user.to_json(&conn).await));
+    }
+
+    let mut user = User::new(&email, None);
 
     generate_invite(&user, &conn).await.map_err(|e| e.with_code(Status::InternalServerError.code))?;
     user.save(&conn).await.map_err(|e| e.with_code(Status::InternalServerError.code))?;
