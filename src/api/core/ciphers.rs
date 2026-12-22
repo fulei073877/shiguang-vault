@@ -21,7 +21,7 @@ use crate::{
             Archive, Cipher, CipherAccessScope, CipherId, Collection, CollectionCipher,
             CollectionGroup, CollectionId, CollectionUser, CustomPermission, EventType, Favorite, Folder, FolderCipher,
             FolderId, Group, KeyId, Membership, MembershipType, OrgPolicy, OrgPolicyType, OrganizationId, RepromptType,
-            User, UserId, access_rank, is_data_blob_encrypted,
+            Send, User, UserId, access_rank, is_data_blob_encrypted,
         },
     },
     util::deser_opt_nonempty_str,
@@ -147,8 +147,10 @@ async fn sync(data: SyncData, headers: Headers, client_version: Option<ClientVer
     let folders_json: Vec<Value> =
         Folder::find_by_user(&headers.user.uuid, &conn).await.iter().map(Folder::to_json).collect();
 
-    // Sends 已从本实例移除，同步结果固定为空列表
-    let sends_json: Vec<Value> = Vec::new();
+    // 发送与 /api/sends 保持一致：浏览器扩展和桌面/移动客户端都只靠 sync 渲染发送列表，
+    // 这里若固定返回空数组，新建的发送在客户端里就永远看不到
+    let sends_json: Vec<Value> =
+        Send::find_by_user(&headers.user.uuid, &conn).await.iter().map(Send::to_json).collect();
 
     let policies_json: Vec<Value> =
         OrgPolicy::find_confirmed_by_user(&headers.user.uuid, &conn).await.iter().map(OrgPolicy::to_json).collect();

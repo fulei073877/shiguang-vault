@@ -685,7 +685,9 @@ make_config! {
         sends_allowed:          bool,   true,   def,    true;
 
         /// Fill Assist Rules URL |> HTTPS URL for the server-wide Fill Assist rules feed base directory.
-        fill_assist_rules_url: String, true, def, "https://fillassist.bitwarden.com".to_owned();
+        /// 自托管默认指向本站：本实例不对外提供该规则集，客户端拉取失败会自动回退内置规则，
+        /// 这样 `/api/config` 里也不会再出现上游 bitwarden.com 域名。
+        fill_assist_rules_url: String, true, def, "https://vault.073877.xyz".to_owned();
 
         /// HIBP Api Key |> HaveIBeenPwned API Key, request it here: https://haveibeenpwned.com/API/Key
         hibp_api_key:           Pass,   true,   option;

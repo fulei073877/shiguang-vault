@@ -246,6 +246,7 @@ const api = {
   updateCipher(id, body) { return this.call('/api/ciphers/' + id, { method: 'PUT', body: JSON.stringify(body) }); },
   deleteCipher(id) { return this.call('/api/ciphers/' + id, { method: 'DELETE' }); },
   createFolder(body) { return this.call('/api/folders', { method: 'POST', body: JSON.stringify(body) }); },
+  updateFolder(id, body) { return this.call('/api/folders/' + id, { method: 'PUT', body: JSON.stringify(body) }); },
   deleteFolder(id) { return this.call('/api/folders/' + id, { method: 'DELETE' }); },
 };
 
@@ -257,6 +258,7 @@ const S = {
   userKey: null,        // {encKey, macKey}
   profile: null,
   folders: [],
+  folderOrder: [],      // 文件夹手动排序（只存 id 数组，落在本机 localStorage）
   ciphers: [],
   filter: { kind: 'all', value: null },
   q: '',
@@ -264,6 +266,34 @@ const S = {
   loaded: false,
   impTarget: 'keep',
 };
+
+const FOLDER_ORDER_STORE = 'sg.folderOrder';
+
+function readFolderOrder() {
+  try {
+    const v = JSON.parse(localStorage.getItem(FOLDER_ORDER_STORE) || '[]');
+    return Array.isArray(v) ? v : [];
+  } catch (e) { return []; }
+}
+
+function saveFolderOrder(order) {
+  S.folderOrder = order;
+  try { localStorage.setItem(FOLDER_ORDER_STORE, JSON.stringify(order)); } catch (e) { }
+}
+
+// 按用户拖出来的顺序排文件夹，没排过的按名称排在后面
+function folderSorted() {
+  const order = S.folderOrder || [];
+  const rank = (id) => {
+    const i = order.indexOf(id);
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  return S.folders.slice().sort((a, b) => {
+    const d = rank(a.id) - rank(b.id);
+    if (d !== 0) return d;
+    return String(a.name || '').localeCompare(String(b.name || ''), 'zh');
+  });
+}
 
 const KEY_STORE = 'sg.key';
 const SESSION_STORE = 'sg.session';
@@ -361,6 +391,12 @@ async function decryptCipher(c) {
       out.identity._plain[k] = c.identity[k] ? await d(c.identity[k]) : '';
     }
   }
+  if (c.sshKey) {
+    out.sshKey = Object.assign({}, c.sshKey, { _plain: {} });
+    for (const k of ['privateKey', 'publicKey', 'keyFingerprint']) {
+      out.sshKey._plain[k] = c.sshKey[k] ? await d(c.sshKey[k]) : '';
+    }
+  }
   out.fields = [];
   for (const f of c.fields || []) {
     out.fields.push({ name: f.name ? await d(f.name) : '', value: f.value ? await d(f.value) : '', type: f.type });
@@ -403,7 +439,10 @@ async function encryptFields(payload) {
     };
     if (payload.uri) body.login.uris.push({ uri: await e(payload.uri), match: null });
   }
-  if (payload.type === 2) { /* 安全笔记：全文放 notes */ }
+  if (payload.type === 2) {
+    // 安全笔记：正文仍放 notes，但后端要求 secureNote 对象必须存在，否则报 Data missing
+    body.secureNote = { type: 0 };
+  }
   if (payload.type === 3) {
     body.card = {
       cardholderName: payload.cardholderName ? await e(payload.cardholderName) : null,
@@ -418,6 +457,14 @@ async function encryptFields(payload) {
     const keys = ['title', 'firstName', 'lastName', 'address1', 'city', 'state', 'postalCode', 'country', 'phone', 'email', 'company'];
     body.identity = {};
     for (const k of keys) body.identity[k] = payload[k] ? await e(payload[k]) : null;
+  }
+  if (payload.type === 5) {
+    // SSH 密钥：后端要求 type=5 必须带 sshKey 对象，否则报 Data missing
+    body.sshKey = {
+      privateKey: payload.privateKey ? await e(payload.privateKey) : null,
+      publicKey: payload.publicKey ? await e(payload.publicKey) : null,
+      keyFingerprint: payload.keyFingerprint ? await e(payload.keyFingerprint) : null,
+    };
   }
   for (const f of payload.fields || []) {
     body.fields.push({ name: await e(f.name || ''), value: await e(f.value || ''), type: 0, linkedId: null });
@@ -452,6 +499,7 @@ const ICON = {
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14 0 18-3-4-3-14.5 0-18z"/>',
   folder: '<path d="M3 7.5h6l2 2h10v8.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
   file: '<path d="M6 3h7l5 5v13H6z"/><path d="M13 3v5h5"/>',
+  grip: '<circle cx="9" cy="7" r="1.1"/><circle cx="15" cy="7" r="1.1"/><circle cx="9" cy="12" r="1.1"/><circle cx="15" cy="12" r="1.1"/><circle cx="9" cy="17" r="1.1"/><circle cx="15" cy="17" r="1.1"/>',
 };
 
 function svg(name, size) {
@@ -737,11 +785,14 @@ function viewVault() {
       '</div>' +
       '<div class="fgroup"><div class="fgroup-head"><h3>文件夹</h3>' +
         '<button class="icon-btn fadd" data-act="new-folder" title="新建文件夹">' + svg('plus', 13) + '</button></div>' +
-        (S.folders.length ? S.folders.map((f) =>
-          '<div class="fwrap"><button class="fitem ' +
+        (S.folders.length ? folderSorted().map((f) =>
+          '<div class="fwrap" data-fid="' + esc(f.id) + '">' +
+          '<button class="fdrag" data-drag-folder="' + esc(f.id) + '" title="拖动调整顺序" aria-label="拖动调整顺序">' + svg('grip', 12) + '</button>' +
+          '<button class="fitem ' +
             (S.filter.kind === 'folder' && String(S.filter.value) === String(f.id) ? 'on' : '') +
             '" data-filter="folder:' + esc(f.id) + '">' + esc(f.name) +
             '<span class="cnt num">' + (cnt.byFolder[f.id] || 0) + '</span></button>' +
+          '<button class="icon-btn fren" data-act="rename-folder" data-id="' + esc(f.id) + '" title="重命名文件夹">' + svg('edit', 13) + '</button>' +
           '<button class="icon-btn fdel" data-act="del-folder" data-id="' + esc(f.id) + '" title="删除文件夹">' + svg('trash', 13) + '</button></div>'
         ).join('') :
           '<div style="padding:6px 10px;font-size:12px;color:var(--ink-4)">还没有文件夹</div>') +
@@ -794,6 +845,11 @@ function drawerHtml() {
     rows.push(row('邮箱', c.identity._plain.email));
     rows.push(row('电话', c.identity._plain.phone));
     rows.push(row('地址', [c.identity._plain.address1, c.identity._plain.city].filter(Boolean).join(' ')));
+  }
+  if (c.type === 5 && c.sshKey) {
+    rows.push(row('公钥', c.sshKey._plain.publicKey, true, true));
+    rows.push(row('指纹', c.sshKey._plain.keyFingerprint));
+    rows.push(row('私钥', c.sshKey._plain.privateKey, true, true));
   }
   if (c.folderId) rows.push(row('文件夹', folderName(c.folderId)));
   if (p.notes && c.type !== 2) rows.push(row('备注', p.notes));
@@ -1208,7 +1264,9 @@ function viewSettings(tab) {
 /* ============ 弹窗：新建/编辑 ============ */
 function openEditor(cipher) {
   const c = cipher || null;
-  const type = c ? c.type : 1;
+  // 新建时：如果左侧正筛选着某个类型，就直接用该类型打开表单，省一次点选
+  const filteredType = S.filter && S.filter.kind === 'type' ? Number(S.filter.value) : 0;
+  const type = c ? c.type : (filteredType && TYPE[filteredType] ? filteredType : 1);
   const pl = c ? c._plain : {};
   const lg = c && c.login ? c.login._plain : {};
   const root = $('#modal-root');
@@ -1217,7 +1275,7 @@ function openEditor(cipher) {
       '<button class="icon-btn" data-act="close-modal">' + svg('close', 14) + '</button></div>' +
     '<div class="modal-body">' +
       '<div class="types">' +
-        [[1, '登录', 'key'], [2, '安全笔记', 'note'], [3, '支付卡', 'card'], [4, '身份', 'id']].map(([tp, label, icon]) =>
+        [[1, '登录', 'key'], [2, '安全笔记', 'note'], [3, '支付卡', 'card'], [4, '身份', 'id'], [5, 'SSH 密钥', 'key']].map(([tp, label, icon]) =>
           '<button class="type ' + (tp === type ? 'on' : '') + '" data-type="' + tp + '">' + svg(icon, 18) + label + '</button>').join('') +
       '</div>' +
       '<div class="form" style="max-width:none">' +
@@ -1259,6 +1317,11 @@ function renderEditorFields(type, c) {
       '<div class="row2"><div class="field"><label>有效期（月/年）</label><div style="display:flex;gap:8px">' +
       '<input id="e-expm" class="input" placeholder="MM" value="' + esc(cd.expMonth || '') + '"><input id="e-expy" class="input" placeholder="YYYY" value="' + esc(cd.expYear || '') + '"></div></div>' +
       '<div class="field"><label>安全码</label><input id="e-cvc" class="input" value="' + esc(cd.code || '') + '"></div></div>';
+  } else if (type === 5) {
+    const sk = c && c.sshKey ? c.sshKey._plain : {};
+    box.innerHTML = '<div class="field"><label>私钥</label><textarea id="e-ssh-priv" class="input mono" rows="6" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----">' + esc(sk.privateKey || '') + '</textarea></div>' +
+      '<div class="field"><label>公钥</label><textarea id="e-ssh-pub" class="input mono" rows="3" placeholder="ssh-ed25519 AAAA... 备注">' + esc(sk.publicKey || '') + '</textarea></div>' +
+      '<div class="field"><label>指纹</label><input id="e-ssh-fp" class="input" value="' + esc(sk.keyFingerprint || '') + '" placeholder="例如 SHA256:xxxx，可留空"></div>';
   } else {
     const id = c && c.identity ? c.identity._plain : {};
     box.innerHTML = '<div class="row2"><div class="field"><label>姓</label><input id="e-last" class="input" value="' + esc(id.lastName || '') + '"></div>' +
@@ -1355,6 +1418,10 @@ async function saveCipher(id, type) {
     payload.address1 = val('#e-addr');
     payload.city = val('#e-city');
     payload.postalCode = val('#e-postal');
+  } else if (type === 5) {
+    payload.privateKey = val('#e-ssh-priv');
+    payload.publicKey = val('#e-ssh-pub');
+    payload.keyFingerprint = val('#e-ssh-fp');
   }
   const btn = $('[data-act="save-cipher"]');
   if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
@@ -1493,6 +1560,11 @@ async function doImport() {
         };
         if (type === 3 && it.card) Object.assign(payload, it.card);
         if (type === 4 && it.identity) Object.assign(payload, it.identity);
+        if (type === 5 && it.sshKey) {
+          payload.privateKey = it.sshKey.privateKey || '';
+          payload.publicKey = it.sshKey.publicKey || '';
+          payload.keyFingerprint = it.sshKey.keyFingerprint || '';
+        }
         const body = await encryptFields(payload);
         await api.createCipher(body);
         ok++;
@@ -1578,6 +1650,62 @@ function render() {
   }
 }
 
+/* ============ 文件夹拖动排序 ============ */
+let folderDrag = null;
+
+function initFolderDrag() {
+  document.addEventListener('pointerdown', (e) => {
+    const h = e.target.closest ? e.target.closest('[data-drag-folder]') : null;
+    if (!h) return;
+    const wrap = h.closest('.fwrap');
+    if (!wrap) return;
+    e.preventDefault();
+    folderDrag = { id: h.dataset.dragFolder, wrap: wrap, startY: e.clientY, moved: false, target: null };
+    wrap.classList.add('dragging');
+    document.body.classList.add('sg-dragging-folder');
+  });
+
+  document.addEventListener('pointermove', (e) => {
+    if (!folderDrag) return;
+    if (Math.abs(e.clientY - folderDrag.startY) > 4) folderDrag.moved = true;
+    const wraps = Array.prototype.slice.call(document.querySelectorAll('.fwrap'));
+    wraps.forEach((w) => w.classList.remove('drop-target'));
+    let target = null;
+    for (const w of wraps) {
+      if (w === folderDrag.wrap) continue;
+      const r = w.getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2) { target = w; break; }
+    }
+    folderDrag.target = target;
+    if (target) target.classList.add('drop-target');
+  });
+
+  const finish = () => {
+    if (!folderDrag) return;
+    const st = folderDrag;
+    folderDrag = null;
+    document.body.classList.remove('sg-dragging-folder');
+    Array.prototype.forEach.call(document.querySelectorAll('.fwrap'), (w) => {
+      w.classList.remove('dragging');
+      w.classList.remove('drop-target');
+    });
+    if (!st.moved) return;
+    const id = st.id;
+    // 先按当前顺序取一遍剩余 id，再把被拖的插到落点前（落点为 null 表示末尾）
+    const order = folderSorted().map((f) => f.id).filter((x) => x !== id);
+    let idx = order.length;
+    if (st.target && st.target.dataset.fid) {
+      const i = order.indexOf(st.target.dataset.fid);
+      if (i >= 0) idx = i;
+    }
+    order.splice(idx, 0, id);
+    saveFolderOrder(order);
+    render();
+  };
+  document.addEventListener('pointerup', finish);
+  document.addEventListener('pointercancel', finish);
+}
+
 /* ============ 事件 ============ */
 document.addEventListener('click', async (e) => {
   // 点遮罩空白处关闭弹窗（遮罩自身不带 data-act，避免点输入框冒泡把表单关掉）
@@ -1643,7 +1771,9 @@ document.addEventListener('click', async (e) => {
 
   if (t.dataset.filter) {
     const [kind, value] = t.dataset.filter.split(':');
-    S.filter = kind === 'all' ? { kind: 'all', value: null } : { kind, value };
+    // 类型筛选的取值来自 DOM 属性，是字符串；条目里的 c.type 是数字，
+    // 这里必须转成数字，否则严格比较永远不成立，选完类型就是空列表
+    S.filter = kind === 'all' ? { kind: 'all', value: null } : { kind, value: kind === 'type' ? Number(value) : value };
     S.sel = null;
     render();
     return;
@@ -1668,7 +1798,8 @@ document.addEventListener('click', async (e) => {
       // 切换类型时保留已输入内容
       const keep = {};
       ['e-user', 'e-pass', 'e-uri', 'e-totp', 'e-cardname', 'e-cardno', 'e-expm', 'e-expy', 'e-cvc',
-        'e-last', 'e-first', 'e-email2', 'e-phone', 'e-addr', 'e-city', 'e-postal'].forEach((k) => {
+        'e-last', 'e-first', 'e-email2', 'e-phone', 'e-addr', 'e-city', 'e-postal',
+        'e-ssh-priv', 'e-ssh-pub', 'e-ssh-fp'].forEach((k) => {
         const el = document.getElementById(k);
         if (el) keep[k] = el.value;
       });
@@ -1761,7 +1892,31 @@ document.addEventListener('click', async (e) => {
       const nm = await promptBox('新建文件夹', '例如 工作、银行');
       if (!nm) break;
       const f = await createFolderNamed(nm);
-      if (f) { S.folders.push(f); S.folders.sort((a, b) => a.name.localeCompare(b.name, 'zh')); render(); toast('文件夹已创建', 'ok'); }
+      if (f) {
+        S.folders.push(f);
+        // 新建的文件夹排到列表末尾，之后可以拖动调整
+        saveFolderOrder((S.folderOrder || []).filter((id) => id !== f.id).concat(f.id));
+        render();
+        toast('文件夹已创建', 'ok');
+      }
+      break;
+    }
+    case 'rename-folder': {
+      const rid = t.dataset.id;
+      const cur = folderName(rid);
+      const nm = await promptBox('重命名文件夹', '输入新的文件夹名称', cur);
+      if (nm == null) break;
+      const name = String(nm).trim();
+      if (!name || name === cur) break;
+      if (S.folders.some((f) => f.name === name && f.id !== rid)) { toast('已存在同名文件夹', 'err'); break; }
+      try {
+        const enc = await cryptoBox.encryptString(name, S.userKey.encKey, S.userKey.macKey);
+        await api.updateFolder(rid, { name: enc });
+        const f = S.folders.find((x) => x.id === rid);
+        if (f) f.name = name;
+        render();
+        toast('文件夹已重命名', 'ok');
+      } catch (e) { toast(e.message || '重命名失败', 'err'); }
       break;
     }
     case 'del-folder': {
@@ -1773,6 +1928,7 @@ document.addEventListener('click', async (e) => {
       try {
         await api.deleteFolder(fid);
         S.folders = S.folders.filter((x) => x.id !== fid);
+        saveFolderOrder((S.folderOrder || []).filter((id) => id !== fid));
         if (S.filter.kind === 'folder' && String(S.filter.value) === String(fid)) S.filter = { kind: 'all', value: '' };
         await loadVault();
         render();
@@ -2379,6 +2535,8 @@ function restartIdleTimer() {
 (function boot() {
   applyTheme();
   restartIdleTimer();
+  S.folderOrder = readFolderOrder();
+  initFolderDrag();
   const s = readSession();
   if (s) { S.email = s.email || ''; S.kdf = s.kdf != null ? s.kdf : KDF_PBKDF2; S.iterations = s.iterations || 600000; }
   if (!location.hash) location.hash = s ? '#/vault' : '#/login';
