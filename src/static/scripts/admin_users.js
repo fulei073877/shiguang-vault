@@ -194,6 +194,18 @@ DataTable.ext.type.order["date-iso-pre"] = function (a) {
     return x;
 };
 
+// DataTables 会把长度为「-1」（全部）的选项固定渲染成 All 这个英文词，
+// DataTables 3 的下拉 id 是 dt-length-0，旧版是 users-table_length，两种都兼容一下
+function localizeLengthMenu() {
+    document.querySelectorAll('select[id^="dt-length"], #users-table_length select').forEach(select => {
+        Array.from(select.options).forEach(option => {
+            if (option.text === "All") {
+                option.text = "全部";
+            }
+        });
+    });
+}
+
 // onLoad events
 document.addEventListener("DOMContentLoaded", (/*event*/) => {
     DataTable.ext.type.detect.unshift(function (data) {
@@ -219,6 +231,9 @@ document.addEventListener("DOMContentLoaded", (/*event*/) => {
             "zeroRecords": "没有匹配的记录",
             "paginate": { "first": "首页", "last": "末页", "next": "下一页", "previous": "上一页" },
             "aria": {
+                "orderable": "点击排序",
+                "orderableReverse": "点击反向排序",
+                "orderableRemove": "点击取消排序",
                 "sortAscending": "：点击升序排列",
                 "sortDescending": "：点击降序排列",
                 "paginate": { "first": "首页", "last": "末页", "next": "下一页", "previous": "上一页" }
@@ -229,16 +244,8 @@ document.addEventListener("DOMContentLoaded", (/*event*/) => {
             [-1, 2, 5, 10, 25, 50],
             ["全部", "2", "5", "10", "25", "50"]
         ],
-        // DataTables 会把 -1（全部）固定渲染成 All，这里初始化后替换成中文
         "initComplete": function () {
-            const sel = document.querySelector("#users-table_length select");
-            if (sel) {
-                Array.from(sel.options).forEach(option => {
-                    if (option.text === "All") {
-                        option.text = "全部";
-                    }
-                });
-            }
+            localizeLengthMenu();
         },
         "pageLength": -1, // Default show all
         "columnDefs": [{
