@@ -1,11 +1,11 @@
 "use strict";
-/* global _post:readable, BASE_URL:readable */
+/* global _post:readable, sgToast:readable, sgPrompt:readable, BASE_URL:readable */
 
 function smtpTest(event) {
     event.preventDefault();
     event.stopPropagation();
     if (formHasChanges(config_form)) {
-        alert("Config has been changed but not yet saved.\nPlease save the changes first before sending a test email.");
+        sgToast("配置有改动还没保存，请先保存配置再发送测试邮件", "error");
         return false;
     }
 
@@ -52,20 +52,20 @@ function saveConfig(event) {
     event.preventDefault();
 }
 
-function deleteConf(event) {
+async function deleteConf(event) {
     event.preventDefault();
     event.stopPropagation();
-    const input = prompt(
-        "This will remove all user configurations, and restore the defaults and the " +
-        "values set by the environment. This operation could be dangerous. Type 'DELETE' to proceed:"
+    const input = await sgPrompt(
+        "这会删除所有后台保存的配置，恢复默认值和环境变量里的设置，请谨慎操作。输入 「DELETE」 继续：",
+        { title: "恢复默认配置", danger: true, okText: "继续", placeholder: "DELETE" }
     );
     if (input === "DELETE") {
         _post(`${BASE_URL}/admin/config/delete`,
             "已恢复默认配置",
             "恢复默认配置失败"
         );
-    } else {
-        alert("Wrong input, please try again");
+    } else if (input != null) {
+        sgToast("输入不正确，请重新操作", "error");
     }
 }
 
@@ -105,21 +105,7 @@ function applySmtpPreset(key) {
     if (from) {
         from.placeholder = key === "qq" ? "发件邮箱，通常与上面一致" : "发件邮箱，通常与上面一致";
     }
-    showToast(p.hint);
-}
-
-function showToast(msg) {
-    let t = document.getElementById("sg-toast");
-    if (!t) {
-        t = document.createElement("div");
-        t.id = "sg-toast";
-        t.className = "sg-toast";
-        document.body.appendChild(t);
-    }
-    t.textContent = msg;
-    t.classList.add("on");
-    clearTimeout(t._tm);
-    t._tm = setTimeout(() => t.classList.remove("on"), 2600);
+    sgToast(p.hint);
 }
 
 function backupDatabase(event) {
@@ -132,7 +118,7 @@ function backupDatabase(event) {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    showToast("备份已开始下载，请查看浏览器下载列表");
+    sgToast("备份已开始下载，请查看浏览器下载列表");
 }
 
 // Two functions to help check if there were changes to the form fields

@@ -1,3 +1,25 @@
+<style>
+    /* 窄屏（平板与手机）只保留「用户」和「操作」两列，避免表格撑出横向滚动条 */
+    @media (max-width: 900px) {
+        #users-table th.vw-created-at,
+        #users-table td:nth-child(2),
+        #users-table th.vw-last-active,
+        #users-table td:nth-child(3),
+        #users-table th.vw-entries,
+        #users-table td:nth-child(4) {
+            display: none;
+        }
+
+        #users-table {
+            width: 100%;
+        }
+
+        #users-table td .sg-user-avatar {
+            width: 36px;
+            height: 36px;
+        }
+    }
+</style>
 <main class="container-xxl">
     <div id="users-block" class="sg-card my-3 p-4">
         <h6 class="border-bottom pb-2 mb-3">已注册用户</h6>
@@ -133,4 +155,4 @@
 
 <link rel="stylesheet" href="{{urlpath}}/vw_static/datatables.css" />
 <script src="{{urlpath}}/vw_static/datatables.js"></script>
-<script src="{{urlpath}}/vw_static/admin_users.js?v=20261222a"></script>
+<script src="{{urlpath}}/vw_static/admin_users.js?v=20261222b"></script>

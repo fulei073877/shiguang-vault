@@ -1,117 +1,90 @@
 "use strict";
-/* global DataTable, _post:readable, _delete:readable, BASE_URL:readable, reload:readable */
+/* global DataTable, _post:readable, sgToast:readable, sgConfirm:readable, sgPrompt:readable, BASE_URL:readable, reload:readable */
 
-function deleteUser(event) {
+// 从触发的按钮向上找承载用户信息的祖先元素。
+// 操作按钮是下拉菜单，按钮的直接父节点是 <li>，不带 data 属性，所以必须用 closest 而不是 parentNode。
+function resolveUser(event) {
+    const row = event.target.closest("[data-vw-user-uuid]");
+    if (!row) {
+        sgToast("缺少必要参数", "error");
+        return null;
+    }
+    const uuid = row.dataset.vwUserUuid;
+    const email = row.dataset.vwUserEmail;
+    if (!uuid || !email) {
+        sgToast("缺少必要参数", "error");
+        return null;
+    }
+    return { uuid: uuid, email: email };
+}
+
+async function deleteUser(event) {
     event.preventDefault();
     event.stopPropagation();
-    // 从触发的按钮向上找承载用户信息的祖先元素。
-    // 操作按钮已改为下拉菜单，按钮的直接父节点是 <li>，不再带 data 属性，
-    // 所以不能用 parentNode，必须用 closest。
-    const row = event.target.closest("[data-vw-user-uuid]");
-    const id = row ? row.dataset.vwUserUuid : null;
-    const email = row ? row.dataset.vwUserEmail : null;
-    if (!id || !email) {
-        alert("缺少必要参数");
+    const user = resolveUser(event);
+    if (!user) {
         return false;
     }
-    const input_email = prompt(`要删除用户「${email}」，请在下方输入该邮箱确认`);
-    if (input_email != null) {
-        if (input_email == email) {
-            _post(`${BASE_URL}/admin/users/${id}/delete`,
-                "用户已删除",
-                "删除用户失败"
-            );
-        } else {
-            alert("邮箱不匹配，请重试");
-        }
+    const input = await sgPrompt(`要删除用户「${user.email}」，请输入该邮箱确认`, {
+        title: "删除用户",
+        placeholder: user.email,
+        okText: "删除"
+    });
+    if (input == null) {
+        return false;
+    }
+    if (input !== user.email) {
+        sgToast("邮箱不匹配，请重试", "error");
+        return false;
+    }
+    _post(`${BASE_URL}/admin/users/${user.uuid}/delete`, "用户已删除", "删除用户失败");
+}
+
+async function remove2fa(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    const user = resolveUser(event);
+    if (!user) {
+        return false;
+    }
+    if (await sgConfirm(`确定要清除「${user.email}」的两步验证吗？`, { title: "清除两步验证" })) {
+        _post(`${BASE_URL}/admin/users/${user.uuid}/remove-2fa`, "两步验证已清除", "清除两步验证失败");
     }
 }
 
-function remove2fa(event) {
+async function deauthUser(event) {
     event.preventDefault();
     event.stopPropagation();
-    // 从触发的按钮向上找承载用户信息的祖先元素。
-    // 操作按钮已改为下拉菜单，按钮的直接父节点是 <li>，不再带 data 属性，
-    // 所以不能用 parentNode，必须用 closest。
-    const row = event.target.closest("[data-vw-user-uuid]");
-    const id = row ? row.dataset.vwUserUuid : null;
-    const email = row ? row.dataset.vwUserEmail : null;
-    if (!id || !email) {
-        alert("缺少必要参数");
+    const user = resolveUser(event);
+    if (!user) {
         return false;
     }
-    const confirmed = confirm(`确定要清除「${email}」的两步验证吗？`);
-    if (confirmed) {
-        _post(`${BASE_URL}/admin/users/${id}/remove-2fa`,
-            "两步验证已清除",
-            "清除两步验证失败"
-        );
+    if (await sgConfirm(`确定要注销「${user.email}」的所有登录会话吗？`, { title: "注销登录会话" })) {
+        _post(`${BASE_URL}/admin/users/${user.uuid}/deauth`, "登录会话已注销", "注销会话失败");
     }
 }
 
-function deauthUser(event) {
+async function disableUser(event) {
     event.preventDefault();
     event.stopPropagation();
-    // 从触发的按钮向上找承载用户信息的祖先元素。
-    // 操作按钮已改为下拉菜单，按钮的直接父节点是 <li>，不再带 data 属性，
-    // 所以不能用 parentNode，必须用 closest。
-    const row = event.target.closest("[data-vw-user-uuid]");
-    const id = row ? row.dataset.vwUserUuid : null;
-    const email = row ? row.dataset.vwUserEmail : null;
-    if (!id || !email) {
-        alert("缺少必要参数");
+    const user = resolveUser(event);
+    if (!user) {
         return false;
     }
-    const confirmed = confirm(`确定要注销「${email}」的所有登录会话吗？`);
-    if (confirmed) {
-        _post(`${BASE_URL}/admin/users/${id}/deauth`,
-            "登录会话已注销",
-            "注销会话失败"
-        );
+    if (await sgConfirm(`确定要禁用用户「${user.email}」吗？该操作会同时注销其所有会话。`, { title: "禁用用户", danger: true, okText: "禁用" })) {
+        _post(`${BASE_URL}/admin/users/${user.uuid}/disable`, "用户已禁用", "禁用用户失败");
     }
 }
 
-function disableUser(event) {
+async function enableUser(event) {
     event.preventDefault();
     event.stopPropagation();
-    // 从触发的按钮向上找承载用户信息的祖先元素。
-    // 操作按钮已改为下拉菜单，按钮的直接父节点是 <li>，不再带 data 属性，
-    // 所以不能用 parentNode，必须用 closest。
-    const row = event.target.closest("[data-vw-user-uuid]");
-    const id = row ? row.dataset.vwUserUuid : null;
-    const email = row ? row.dataset.vwUserEmail : null;
-    if (!id || !email) {
-        alert("缺少必要参数");
+    const user = resolveUser(event);
+    if (!user) {
         return false;
     }
-    const confirmed = confirm(`确定要禁用用户「${email}」吗？该操作会同时注销其所有会话。`);
-    if (confirmed) {
-        _post(`${BASE_URL}/admin/users/${id}/disable`,
-            "用户已禁用",
-            "禁用用户失败"
-        );
-    }
-}
-
-function enableUser(event) {
-    event.preventDefault();
-    event.stopPropagation();
-    // 从触发的按钮向上找承载用户信息的祖先元素。
-    // 操作按钮已改为下拉菜单，按钮的直接父节点是 <li>，不再带 data 属性，
-    // 所以不能用 parentNode，必须用 closest。
-    const row = event.target.closest("[data-vw-user-uuid]");
-    const id = row ? row.dataset.vwUserUuid : null;
-    const email = row ? row.dataset.vwUserEmail : null;
-    if (!id || !email) {
-        alert("缺少必要参数");
-        return false;
-    }
-    const confirmed = confirm(`确定要启用用户「${email}」吗？`);
-    if (confirmed) {
-        _post(`${BASE_URL}/admin/users/${id}/enable`,
-            "用户已启用",
-            "启用用户失败"
-        );
+    if (await sgConfirm(`确定要启用用户「${user.email}」吗？`, { title: "启用用户" })) {
+        _post(`${BASE_URL}/admin/users/${user.uuid}/enable`, "用户已启用", "启用用户失败");
     }
 }
 
@@ -128,8 +101,13 @@ function inviteUser(event) {
     event.preventDefault();
     event.stopPropagation();
     const email = document.getElementById("inviteEmail");
+    const value = (email.value || "").trim();
+    if (!value) {
+        sgToast("请填写要邀请的邮箱", "error");
+        return;
+    }
     const data = JSON.stringify({
-        "email": email.value
+        "email": value
     });
     email.value = "";
     _post(`${BASE_URL}/admin/invite`,
@@ -147,11 +125,11 @@ function createUser(event) {
     const password = document.getElementById("createUserPassword");
 
     if (!email.value.trim()) {
-        alert("请填写邮箱");
+        sgToast("请填写邮箱", "error");
         return;
     }
     if (password.value.length < 8) {
-        alert("初始密码至少 8 位");
+        sgToast("初始密码至少 8 位", "error");
         return;
     }
 
@@ -164,25 +142,15 @@ function createUser(event) {
     _post(`${BASE_URL}/admin/users/create`, "用户已创建，可以直接登录", "创建用户失败", data);
 }
 
-function resendUserInvite(event) {
+async function resendUserInvite(event) {
     event.preventDefault();
     event.stopPropagation();
-    // 从触发的按钮向上找承载用户信息的祖先元素。
-    // 操作按钮已改为下拉菜单，按钮的直接父节点是 <li>，不再带 data 属性，
-    // 所以不能用 parentNode，必须用 closest。
-    const row = event.target.closest("[data-vw-user-uuid]");
-    const id = row ? row.dataset.vwUserUuid : null;
-    const email = row ? row.dataset.vwUserEmail : null;
-    if (!id || !email) {
-        alert("缺少必要参数");
+    const user = resolveUser(event);
+    if (!user) {
         return false;
     }
-    const confirmed = confirm(`确定要重新发送对「${email}」的邀请吗？`);
-    if (confirmed) {
-        _post(`${BASE_URL}/admin/users/${id}/invite/resend`,
-            "邀请邮件已发送",
-            "重新发送邀请失败"
-        );
+    if (await sgConfirm(`确定要重新发送对「${user.email}」的邀请吗？`, { title: "重新发送邀请" })) {
+        _post(`${BASE_URL}/admin/users/${user.uuid}/invite/resend`, "邀请邮件已发送", "重新发送邀请失败");
     }
 }
 
@@ -249,13 +217,29 @@ document.addEventListener("DOMContentLoaded", (/*event*/) => {
             "infoEmpty": "暂无数据",
             "infoFiltered": "（从 _MAX_ 条中筛选）",
             "zeroRecords": "没有匹配的记录",
-            "paginate": { "first": "首页", "last": "末页", "next": "下一页", "previous": "上一页" }
+            "paginate": { "first": "首页", "last": "末页", "next": "下一页", "previous": "上一页" },
+            "aria": {
+                "sortAscending": "：点击升序排列",
+                "sortDescending": "：点击降序排列",
+                "paginate": { "first": "首页", "last": "末页", "next": "下一页", "previous": "上一页" }
+            }
         },
         "responsive": true,
         "lengthMenu": [
             [-1, 2, 5, 10, 25, 50],
-            ["全部", 2, 5, 10, 25, 50]
+            ["全部", "2", "5", "10", "25", "50"]
         ],
+        // DataTables 会把 -1（全部）固定渲染成 All，这里初始化后替换成中文
+        "initComplete": function () {
+            const sel = document.querySelector("#users-table_length select");
+            if (sel) {
+                Array.from(sel.options).forEach(option => {
+                    if (option.text === "All") {
+                        option.text = "全部";
+                    }
+                });
+            }
+        },
         "pageLength": -1, // Default show all
         "columnDefs": [{
             "targets": columnCount - 1, // Do not include the last column into the search/order features

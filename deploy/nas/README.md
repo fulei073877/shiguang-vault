@@ -13,7 +13,7 @@ shiguang-vault/
 └── data/           # 首次启动自动创建，存放数据库和密钥
 ```
 
-`data/` 属主必须是容器内的非 root 用户（镜像里是 UID 1000）。用 SSH 的话：
+`data/` 由容器内进程直接写入，镜像以 root 身份运行，一般不用改属主。如果目录是别的账号建的、启动时报 `Permission denied`，再执行一次：
 
 ```bash
 mkdir -p data && sudo chown -R 1000:1000 data

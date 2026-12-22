@@ -114,7 +114,12 @@ fn admin_login(request: &Request<'_>) -> ApiResult<Html<String>> {
     if request.format() == Some(&MediaType::JSON) {
         err_code!("未授权", Status::Unauthorized.code);
     }
-    let redirect = request.segments::<std::path::PathBuf>(0..).unwrap_or_default().display().to_string();
+    // PathBuf 在 Windows 上会用反斜杠拼路径，浏览器把它回传过来会让重定向目标变成非法 URI（500），
+    // 所以这里按段用「/」重新拼一遍，保证跨平台都是 URI 形式
+    let redirect = request
+        .segments::<std::path::PathBuf>(0..)
+        .map(|p| p.iter().map(|c| c.to_string_lossy()).collect::<Vec<_>>().join("/"))
+        .unwrap_or_default();
     render_admin_login(None, Some(&redirect))
 }
 
@@ -181,7 +186,15 @@ fn post_admin_login(
 
         cookies.add(cookie);
         if let Some(redirect) = redirect {
-            Ok(Redirect::to(format!("{}{redirect}", admin_path())))
+            // 表单里回传的 redirect 可能是 /users/overview，也可能带反斜杠或重复斜杠，
+            // 这些都会让 Rocket 判定为非法 URI 而抛 500，这里统一清洗成 /admin/xxx 的形式
+            let base = admin_path();
+            let base = base.trim_end_matches('/');
+            let mut target = format!("{base}/{}", redirect.replace('\\', "/").trim_start_matches('/'));
+            while target.contains("//") {
+                target = target.replace("//", "/");
+            }
+            Ok(Redirect::to(target))
         } else {
             Err(AdminResponse::Ok(render_admin_page()))
         }
@@ -270,7 +283,7 @@ async fn get_user_or_404(user_id: &UserId, conn: &DbConn) -> ApiResult<User> {
     if let Some(user) = User::find_by_uuid(user_id, conn).await {
         Ok(user)
     } else {
-        err_code!("User doesn't exist", Status::NotFound.code);
+        err_code!("用户不存在", Status::NotFound.code);
     }
 }
 
@@ -377,7 +390,7 @@ async fn test_smtp(data: Json<InviteData>, _token: AdminToken) -> EmptyResult {
     if CONFIG.mail_enabled() {
         mail::send_test(&data.email).await
     } else {
-        err!("Mail is not enabled")
+        err!("还没有配置邮件服务，请先到「设置 → 邮件服务」填好 SMTP 再试")
     }
 }
 
@@ -433,7 +446,7 @@ async fn users_overview(_token: AdminToken, conn: DbConn) -> ApiResult<Html<Stri
         usr["created_at"] = json!(format_naive_datetime_local(&u.created_at, DT_FMT));
         usr["last_active"] = match last_active.get(&u.uuid) {
             Some(dt) => json!(format_naive_datetime_local(dt, DT_FMT)),
-            None => json!("Never"),
+            None => json!("从未"),
         };
 
         usr["sso_identifier"] = json!(sso_u.map_or_default(|u| u.identifier.to_string()));
@@ -465,7 +478,7 @@ async fn get_user_by_mail_json(mail: &str, _token: AdminToken, conn: DbConn) -> 
         usr["createdAt"] = json!(format_naive_datetime_local(&u.created_at, DT_FMT));
         Ok(Json(usr))
     } else {
-        err_code!("User doesn't exist", Status::NotFound.code);
+        err_code!("用户不存在", Status::NotFound.code);
     }
 }
 
@@ -590,7 +603,7 @@ async fn resend_user_invite(user_id: UserId, _token: AdminToken, conn: DbConn) -
     if let Some(user) = User::find_by_uuid(&user_id, &conn).await {
         //TODO: replace this with user.status check when it will be available (PR#3397)
         if !user.password_hash.is_empty() {
-            err_code!("User already accepted invitation", Status::BadRequest.code);
+            err_code!("该用户已经设置过密码，不需要重发邀请", Status::BadRequest.code);
         }
 
         if CONFIG.mail_enabled() {
@@ -605,7 +618,7 @@ async fn resend_user_invite(user_id: UserId, _token: AdminToken, conn: DbConn) -
             Ok(())
         }
     } else {
-        err_code!("User doesn't exist", Status::NotFound.code);
+        err_code!("用户不存在", Status::NotFound.code);
     }
 }
 
@@ -622,7 +635,7 @@ async fn update_membership_type(data: Json<MembershipTypeData>, token: AdminToke
 
     let Some(mut member_to_edit) = Membership::find_by_user_and_org(&data.user_uuid, &data.org_uuid, &conn).await
     else {
-        err!("The specified user isn't member of the organization")
+        err!("该用户不是这个组织的成员")
     };
 
     let new_type = match MembershipType::from_str(&data.user_type.into_string()) {
@@ -632,7 +645,7 @@ async fn update_membership_type(data: Json<MembershipTypeData>, token: AdminToke
             MembershipType::Manager
         }
         Some(new_type) => new_type,
-        None => err!("Invalid type"),
+        None => err!("角色类型无效"),
     };
 
     // A Manager only becomes a Custom member if that changes nothing they may do. Here they would keep the permissions
@@ -671,7 +684,7 @@ async fn update_revision_users(_token: AdminToken, conn: DbConn) -> EmptyResult 
 async fn post_config(data: Json<ConfigBuilder>, _token: AdminToken) -> EmptyResult {
     let data: ConfigBuilder = data.into_inner();
     if let Err(e) = CONFIG.update_config(data, true).await {
-        err!(format!("Unable to save config: {e:?}"))
+        err!(format!("保存配置失败：{e:?}"))
     }
     Ok(())
 }
@@ -679,7 +692,7 @@ async fn post_config(data: Json<ConfigBuilder>, _token: AdminToken) -> EmptyResu
 #[post("/config/delete", format = "application/json")]
 async fn delete_config(_token: AdminToken) -> EmptyResult {
     if let Err(e) = CONFIG.delete_user_config().await {
-        err!(format!("Unable to delete config: {e:?}"))
+        err!(format!("删除配置失败：{e:?}"))
     }
     Ok(())
 }
@@ -688,11 +701,11 @@ async fn delete_config(_token: AdminToken) -> EmptyResult {
 fn backup_db(_token: AdminToken) -> ApiResult<String> {
     if *CAN_BACKUP {
         match backup_sqlite() {
-            Ok(f) => Ok(format!("Backup to '{f}' was successful")),
-            Err(e) => err!(format!("Backup was unsuccessful {e}")),
+            Ok(f) => Ok(format!("备份成功，文件：{f}")),
+            Err(e) => err!(format!("备份失败：{e}")),
         }
     } else {
-        err!("Can't back up current DB (Only SQLite supports this feature)");
+        err!("当前数据库不支持备份（仅 SQLite 可用）");
     }
 }
 
@@ -709,7 +722,7 @@ impl<'r> Responder<'r, 'static> for BackupFile {
 #[get("/config/backup_db/download")]
 async fn backup_db_download(_token: AdminToken) -> Result<BackupFile, Error> {
     if !*CAN_BACKUP {
-        err!("Can't back up current DB (Only SQLite supports this feature)");
+        err!("当前数据库不支持备份（仅 SQLite 可用）");
     }
     let path = backup_sqlite()?;
     let data = std::fs::read(&path)?;

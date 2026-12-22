@@ -157,7 +157,7 @@ tbody tr.on{background:var(--accent-soft)}
 .tag.warn{background:var(--warn-soft);color:var(--warn)}
 .tag.bad{background:var(--bad-soft);color:var(--bad)}
 
-.listwrap{display:flex;align-items:stretch;gap:0;position:relative}
+.listwrap{display:flex;align-items:stretch;gap:0;position:relative;min-height:min(560px,calc(100vh - 220px))}
 .listmain{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow-x:auto;overflow-y:hidden}
 .drawer{position:absolute;right:0;top:0;bottom:0;width:352px;max-width:94%;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;box-shadow:-14px 0 32px rgba(18,28,45,.10);z-index:6}
 .drawer-head{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
@@ -273,8 +273,10 @@ tbody tr.on{background:var(--accent-soft)}
   .split > .panel:nth-child(2){order:1;width:100%}
   .cards{grid-template-columns:1fr}
   .settings{grid-template-columns:1fr}
-  .drawer{display:none}
-  .listwrap{display:block}
+  /* 窄屏：抽屉改为全屏浮层，否则点「查看」看不到条目详情 */
+  .drawer{display:flex;position:fixed;inset:0;width:100%;max-width:100%;border-left:0;border-radius:0;z-index:70}
+  .drawer-body{flex:1;overflow:auto;padding-bottom:28px}
+  .listwrap{display:block;min-height:0}
   .listmain{overflow-x:auto}
   .auth{grid-template-columns:1fr}
   .auth-art{display:none}

@@ -139,6 +139,34 @@ const cryptoBox = {
 /* ============ 接口 ============ */
 const CLIENT_VERSION = '2026.12.0';
 
+/* 后端协议层沿用上游英文错误文案，界面上统一翻成中文；已是中文的原样返回 */
+const ERROR_ZH = [
+  [/username or password is incorrect/i, '邮箱或主密码不正确，请重试'],
+  [/invalid master password|master password is invalid/i, '主密码不正确'],
+  [/invalid password/i, '密码不正确'],
+  [/passkey login is not available/i, '这台设备不支持通行密钥登录'],
+  [/no twofactor email registered/i, '该账号还没有绑定验证邮箱'],
+  [/invalid verification token/i, '验证码不正确或已过期'],
+  [/invalid.*two.?factor|two.?factor.*invalid/i, '两步验证未通过，请重新输入'],
+  [/registration not allowed or user already exists/i, '该邮箱已经注册过了，或本站已关闭注册'],
+  [/expired link/i, '链接已过期，请重新注册或直接登录'],
+  [/invalid refresh token|token has expired|token is invalid/i, '登录状态已失效，请重新解锁'],
+  [/not found/i, '内容不存在或已被删除'],
+  [/already exists/i, '该内容已经存在'],
+  [/cannot deserialize|invalid model|missing field|invalid type/i, '提交的数据格式不正确'],
+  [/rate limit|too many requests/i, '操作太频繁，请稍后再试'],
+  [/unable to (save|delete)/i, '保存失败，请稍后再试'],
+];
+
+function translateError(msg) {
+  if (!msg) return msg;
+  if (/[\u4e00-\u9fa5]/.test(msg)) return msg;
+  for (let i = 0; i < ERROR_ZH.length; i++) {
+    if (ERROR_ZH[i][0].test(msg)) return ERROR_ZH[i][1];
+  }
+  return msg;
+}
+
 const api = {
   token: null,
   deviceId: localStorage.getItem('sg.device') || (() => {
@@ -164,6 +192,7 @@ const api = {
     if (!res.ok) {
       let msg = '请求失败（' + res.status + '）';
       try { const j = await res.json(); if (j && (j.errorModel || j.Message || j.message)) msg = (j.errorModel && (j.errorModel.message || j.errorModel.Message)) || j.message || j.Message; } catch (e) { }
+      msg = translateError(msg);
       const err = new Error(msg);
       err.code = res.status;
       throw err;
@@ -205,7 +234,7 @@ const api = {
         else if (j && j.TwoFactorProviders) msg = '该账户启用了两步验证，请在官方客户端登录';
         else if (j && (j.error_description || (j.ErrorModel && j.ErrorModel.Message))) msg = j.error_description || j.ErrorModel.Message;
       } catch (e) { }
-      throw new Error(msg);
+      throw new Error(translateError(msg));
     }
     return res.json();
   },
@@ -698,7 +727,7 @@ function viewVault() {
       '<div class="right"><span class="pill">条目 <b class="num">' + cnt.all + '</b><i></i>文件夹 <b class="num">' + S.folders.length + '</b></span>' +
       '<button class="btn btn-pri" data-act="new">' + svg('plus', 14) + '添加</button></div></div>' +
     '<div class="split"><div class="panel filter">' +
-      '<div class="search">' + svg('search', 15) + '<input id="q" class="input" placeholder="搜索名称、用户名、网址" value="' + esc(S.q) + '"></div>' +
+      '<div class="search">' + svg('search', 15) + '<input id="q" class="input" placeholder="搜索名称、用户名" value="' + esc(S.q) + '"></div>' +
       '<div class="fgroup"><h3>密码库</h3>' +
         filterItem('all', '', '所有密码库', cnt.all, 'vault') +
         filterItem('folder', '__none', '无文件夹', cnt.noneFolder) +

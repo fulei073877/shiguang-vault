@@ -21,8 +21,8 @@ use crate::{
 use macros::UuidFromParam;
 
 use super::{
-    AuthRequest, Cipher, Collection, Device, EmergencyAccess, Favorite, Folder, Membership, MembershipType, TwoFactor,
-    TwoFactorIncomplete, UserSignatureKeyPair, WebauthnCredential,
+    AuthRequest, Cipher, Collection, Device, EmergencyAccess, Favorite, Folder, Membership, MembershipType, Send,
+    TwoFactor, TwoFactorIncomplete, UserSignatureKeyPair, WebauthnCredential,
 };
 
 #[derive(Identifiable, Queryable, Insertable, AsChangeset, Selectable)]
@@ -520,6 +520,8 @@ impl User {
         Membership::delete_all_by_user(&self.uuid, conn).await?;
         Collection::release_all_by_user(&self.uuid, &self.email, conn).await?;
         Cipher::delete_all_by_user(&self.uuid, conn).await?;
+        // sends.user_uuid 有外键到 users(uuid) 且不级联，必须先清掉，否则最后删用户会报外键约束失败
+        Send::delete_all_by_user(&self.uuid, conn).await?;
         Favorite::delete_all_by_user(&self.uuid, conn).await?;
         Folder::delete_all_by_user(&self.uuid, conn).await?;
         AuthRequest::delete_all_by_user(&self.uuid, conn).await?;
@@ -531,7 +533,9 @@ impl User {
         Invitation::take(&self.email, conn).await; // Delete invitation if any
 
         conn.run(move |conn| {
-            diesel::delete(users::table.filter(users::uuid.eq(&self.uuid))).execute(conn).map_res("Error deleting user")
+            diesel::delete(users::table.filter(users::uuid.eq(&self.uuid)))
+                .execute(conn)
+                .map_res("删除用户失败：数据库里还有关联数据没清理干净")
         })
         .await
     }
